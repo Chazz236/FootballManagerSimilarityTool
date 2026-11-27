@@ -1,130 +1,83 @@
 <div align="center">
+    
+# FM2020 Player Similarity Finder
 
-# FM2020 Similarity Finder
-
-### High-Dimensional Vector Search for Scouting Alternatives
+**Find similar Football Manager 2020 players by attribute profile using K-Nearest Neighbors and cosine similarity.**
 
 [![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
-[![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-1.8.0-F7931E?style=flat&logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
-[![Pandas](https://img.shields.io/badge/Pandas-2.3.3-150458?style=flat&logo=pandas&logoColor=white)](https://pandas.pydata.org/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.52.2-FF4B4B?style=flat&logo=streamlit&logoColor=white)](https://streamlit.io/)
-[![Plotly](https://img.shields.io/badge/Plotly-6.5.0-3F4F75?style=flat&logo=plotly&logoColor=white)](https://plotly.com/python/)
-
-**An interactive machine learning tool for finding similar player profiles using 47-dimensional attribute analysis.**
-
----
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-1.8-F7931E?style=flat&logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
+[![Pandas](https://img.shields.io/badge/Pandas-2.3-150458?style=flat&logo=pandas&logoColor=white)](https://pandas.pydata.org/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-1.52-FF4B4B?style=flat&logo=streamlit&logoColor=white)](https://streamlit.io/)
+[![Plotly](https://img.shields.io/badge/Plotly-6.5-3F4F75?style=flat&logo=plotly&logoColor=white)](https://plotly.com/python/)
 
 </div>
 
-## Why I Built This
+## Overview
 
-In the game Football Manager 2020, replacing a key player isn't always about finding a high-rated alternative; it’s about finding a player with a similar profile who fits the same tactical system.
+When replacing a player in Football Manager 2020, raw rating alone doesn't guarantee a good tactical fit. This Streamlit app compares players based on the **shape of their attribute spread** rather than raw stat levels, helping spot similar profiles across the dataset.
 
-I built the **Similarity Finder** to make scouting comparisons more data-driven. By treating players as points in a 47-dimensional space, the system identifies similar player profiles based on the **shape of their attribute spread** rather than just their raw ability level. This allows users to:
-* **Find Similar Player Profiles:** Utilize K-Nearest Neighbors to find players with similar attribute distributions
-* **Find Potential Replacements:** Filter by Age, Market Value, and Wage
-* **Visualize Player Comparisons:** Compare a target player against similar profiles using overlapping radar charts
-
-
+Players are represented across 47 in-game attributes, split into separate outfield and goalkeeper feature sets, and matched using `NearestNeighbors` with `cosine` distance (`similarity = 1 - distance`).
 
 ---
 
-## Skills Demonstrated
+## Key Features
 
-| Domain | Technologies & Concepts |
-|--------|-------------------------|
-| **Machine Learning** | K-Nearest Neighbors (KNN), Cosine Similarity |
-| **Data Engineering** | Pandas, Feature Scaling (MinMaxScaler), Domain-Specific Attribute Mapping |
-| **Data Visualization** | Plotly Interactive Radar Charts, High-Dimensional Data Plotting |
-
----
-
-## Features
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-### Vector-Based Scouting
-- Maps players across 47 technical and physical metrics
-- Separated by outfielders and goalkeepers
-- Implements MinMaxScaler for uniform weighting of attributes
-
-</td>
-<td width="50%" valign="top">
-
-### Interactive Analytics
-- Quantifies player similarity using a percentage-based index
-- Real-time Plotly radar comparisons
-- Styled Dataframes with player information
-
-</td>
-</tr>
-</table>
+- **Attribute-Spread Matching:** Uses KNN with cosine distance over scaled player attributes to surface top matches and filter out the selected player.
+- **Outfielder vs. Goalkeeper Split:** Separates outfield attributes from goalkeeper and sweeper-keeper attributes so comparisons stay relevant to the role.
+- **Budget & Age Filters:** Filter candidate matches by maximum age, transfer value (£), and weekly wage (£).
+- **Interactive Comparison View:** Select any row in the results table to inspect an overlapping Plotly radar chart (0–20 scale) and a side-by-side profile/attribute table.
 
 ---
 
-## System Architecture
+## Pipeline & Architecture
 
 ```mermaid
-graph TD
-    subgraph ETL_Pipeline [ETL Pipeline]
-        HTML[fm2020_players_june_2019.html] --> BS4[html5lib Parser]
-        BS4 --> Logic[Custom Value/Wage Cleaners]
-        Logic --> Formatting[Regex & Type Casting]
-        Formatting --> CSV[fm2020_players_june_2019.csv]
-    end
-
-    subgraph ML_Engine [ML Engine]
-        CSV --> Load[Pandas Load]
-        Load --> Scaling[MinMaxScaler Normalization]
-        Scaling --> KNN[KNN with Cosine Similarity]
-    end
-
-    subgraph UI_Layer [Analytics]
-        KNN --> Streamlit[Streamlit Page]
-        Streamlit --> Radar[Radar Chart]
-    end
-
-    style ETL_Pipeline fill:#f5f5f5,stroke:#333,stroke-dasharray: 5 5
-    style CSV fill:#3776AB,color:#fff
-    style Radar fill:#3F4F75,color:#fff
+flowchart TD
+    A[HTML Export: fm2020_players_june_2019.html] --> B[ETL Script: Parse & Clean Fields]
+    B --> C[CSV Dataset: fm2020_players_june_2019.csv]
+    C --> D[load_data: MinMaxScaler + Search Labels]
+    D --> E[train_models: NearestNeighbors metric='cosine']
+    E --> F[Streamlit UI: Sidebar Filters + @st.fragment Chart]
 ```
 
 ---
 
-## Quick Start
+## Technical Highlights
 
-### Steps
+- **Caching & UI Responsiveness:** Uses `@st.cache_data` for CSV loading and scaling, `@st.cache_resource` for fitting the KNN models, and `@st.fragment` so clicking a candidate row updates the radar chart and comparison table without rerunning the whole app.
+- **Role-Specific Feature Sets:** Builds `outfield_attr` and `gk_attr` from the 47-attribute pool (`attr_cols`) and scales each group with `MinMaxScaler` before fitting separate `NearestNeighbors` models.
+- **Data Prep & Filtering:** Converts raw HTML exports into CSV data, searches over a top-500 neighbor pool (`n_neighbors=500`), applies age/value/wage masks, and returns the top 10 matches.
+
+---
+
+## Project Structure
+
+```text
+FootballManagerSimilarityTool/
+├── similarity_tool.py              # Streamlit app, KNN matching, and Plotly radar chart
+├── fm2020_players_june_2019.csv    # Processed player dataset
+├── requirements.txt                # Python dependencies
+└── README.md
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+- Python 3.11+
+- `fm2020_players_june_2019.csv` in the project root
+
+### Run Locally
 
 ```bash
-# Clone the repository
+# 1. Clone the repository
 git clone https://github.com/Chazz236/FootballManagerSimilarityTool.git
 cd FootballManagerSimilarityTool
 
-# Install dependencies
+# 2. Install dependencies
 pip install -r requirements.txt
 
-# Start app
+# 3. Launch the Streamlit app
 streamlit run similarity_tool.py
 ```
-
----
-
-## What I Learned
-
-### Data Engineering & ETL Pipeline
-- Architecting a custom **ETL pipeline** to transform raw HTML table exports into structured CSV data
-- Developing **specialized parsers** to normalize complex strings for machine learning
-- Implementing **feature scaling** with **MinMaxScaler** to normalize 47 technical, mental, and physical attributes
-- Designing a **dual-track preprocessing logic** to handle distinct Goalkeeper and Outfielder attribute sets
-
-### Machine Learning
-- Implementing **K-Nearest Neighbors (KNN)** to identify similar player profiles within a **94,000-record dataset**
-- Utilizing **Cosine Similarity** to compare attribute patterns rather than raw attribute magnitudes
-- Engineering a **similarity scoring system** by transforming distance metrics into quantitative benchmarks
-
-### UI/UX & Data Visualization
-- Visualizing player attributes with interactive **Plotly multi-trace radar charts**
-- Developing a **stateful dashboard** with **Streamlit** for real-time filtering of age, market value, and weekly wage
-- Utilizing **Streamlit Fragments** to optimize UI performance and isolate visualization updates
