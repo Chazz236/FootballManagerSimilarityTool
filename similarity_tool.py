@@ -132,6 +132,14 @@ def display(df, results, selected_index):
         st.write('Select a player from the table to see the attribute spread')
 
 
+if 'active_index' not in st.session_state:
+    st.session_state.active_index = None
+
+
+def clear_active_search():
+    st.session_state.active_index = None
+
+
 df, outfield_scaled, gk_scaled, outfield_indices, gk_indices = load_data('fm2020_players_june_2019.csv')
 outfield_finder, gk_finder = train_models(outfield_scaled, gk_scaled)
 
@@ -141,35 +149,38 @@ st.write('Find similar players based on their attribute spread')
 st.sidebar.header('Search Settings')
 player_map = dict(zip(df['Search'], df.index))
 
-selected_player_name = st.sidebar.selectbox('Select a Player', options=list(player_map.keys()), index=None)
+selected_player_name = st.sidebar.selectbox('Select a Player', options=list(player_map.keys()), index=None, on_change=clear_active_search)
 selected_index = player_map[selected_player_name] if selected_player_name else None
-
-age = st.sidebar.slider('Max Age', min_value=16, max_value=45, value=45)
-wage = st.sidebar.select_slider(
-    'Max Weekly Wage (£)',
-    options=[0, 500, 1000, 2000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000],
-    value=1000000,
-    format_func=lambda x: f'£{x:,}'
-)
-value = st.sidebar.select_slider(
-    'Max Value (£)',
-    options=[0, 10000, 50000, 100000, 500000, 1000000, 5000000, 10000000, 25000000, 50000000, 100000000, 200000000],
-    value=200000000,
-    format_func=lambda x: f'£{x:,}'
-)
 
 search = st.sidebar.button('Find Similar Players')
 
 if search:
     if selected_index is not None:
-        with st.spinner('Calculating...'):
-            results = find_players(
-                df, outfield_scaled, gk_scaled, outfield_indices, gk_indices, outfield_finder, gk_finder,
-                selected_index, age, value, wage
-            )
-            if not results.empty:
-                display(df, results, selected_index)
-            else:
-                st.warning('No players found matching filters')
+        st.session_state.active_index = selected_index
     else:
         st.sidebar.error('Select a player from the dropdown')
+
+if st.session_state.active_index is not None:
+    age = st.sidebar.slider('Max Age', min_value=16, max_value=45, value=45)
+    wage = st.sidebar.select_slider(
+        'Max Weekly Wage (£)',
+        options=[0, 500, 1000, 2000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000],
+        value=1000000,
+        format_func=lambda x: f'£{x:,}'
+    )
+    value = st.sidebar.select_slider(
+        'Max Value (£)',
+        options=[0, 10000, 50000, 100000, 500000, 1000000, 5000000, 10000000, 25000000, 50000000, 100000000, 200000000],
+        value=200000000,
+        format_func=lambda x: f'£{x:,}'
+    )
+
+    with st.spinner('Calculating...'):
+        results = find_players(
+            df, outfield_scaled, gk_scaled, outfield_indices, gk_indices, outfield_finder, gk_finder,
+            st.session_state.active_index, age, value, wage
+        )
+        if not results.empty:
+            display(df, results, st.session_state.active_index)
+        else:
+            st.warning('No players found matching filters')
