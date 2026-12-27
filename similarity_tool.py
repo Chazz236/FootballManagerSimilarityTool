@@ -16,7 +16,7 @@ attr_cols = [
 
 gk_attr = ['Aer', 'Cmd', 'Com', 'Ecc', 'Han', 'Kic', '1v1', 'Pun', 'Ref', 'TRO', 'Thr']
 outfield_attr = [col for col in attr_cols if col not in gk_attr]
-gk_attr = gk_attr + ['Fir', 'Pas', 'Ant', 'Cmp', 'Cnt', 'Dec', 'Pos', 'Vis', 'Acc', 'Agi']
+gk_attr = gk_attr + outfield_attr
 
 
 @st.cache_data
@@ -24,10 +24,14 @@ def load_data(path):
     df = pd.read_csv(path)
     df['Search'] = df.index.astype(str) + ' - ' + df['Name'] + ', ' + df['Club']
 
-    outfield_scaled = MinMaxScaler().fit_transform(df[outfield_attr])
-    gk_scaled = MinMaxScaler().fit_transform(df[gk_attr])
+    gk_mask = df['Position'] == 'GK'
+    gk_indices = df.index[gk_mask].to_numpy()
+    outfield_indices = df.index[~gk_mask].to_numpy()
 
-    return df, outfield_scaled, gk_scaled
+    outfield_scaled = MinMaxScaler().fit_transform(df.loc[~gk_mask, outfield_attr])
+    gk_scaled = MinMaxScaler().fit_transform(df.loc[gk_mask, gk_attr])
+
+    return df, outfield_scaled, gk_scaled, outfield_indices, gk_indices
 
 
 @st.cache_resource
@@ -37,13 +41,17 @@ def train_models(outfield_scaled, gk_scaled):
     return outfield_finder, gk_finder
 
 
-def find_players(df, outfield_scaled, gk_scaled, outfield_finder, gk_finder, index, max_age=45, max_value=200_000_000, max_wage=1_000_000):
-    if df.iloc[index]['Position'] == 'GK':
-        distances, indices = gk_finder.kneighbors(gk_scaled[index].reshape(1, -1), n_neighbors=500)
+def find_players(df, outfield_scaled, gk_scaled, outfield_indices, gk_indices, outfield_finder, gk_finder, index, max_age=45, max_value=200_000_000, max_wage=1_000_000):
+    if df.loc[index, 'Position'] == 'GK':
+        pos = int(pd.Index(gk_indices).get_loc(index))
+        distances, indices = gk_finder.kneighbors(gk_scaled[pos].reshape(1, -1), n_neighbors=500)
+        matched_indices = gk_indices[indices[0]]
     else:
-        distances, indices = outfield_finder.kneighbors(outfield_scaled[index].reshape(1, -1), n_neighbors=500)
+        pos = int(pd.Index(outfield_indices).get_loc(index))
+        distances, indices = outfield_finder.kneighbors(outfield_scaled[pos].reshape(1, -1), n_neighbors=500)
+        matched_indices = outfield_indices[indices[0]]
 
-    similars = df.iloc[indices[0]].copy()
+    similars = df.loc[matched_indices].copy()
     similars['Similarity'] = 1 - distances[0]
 
     mask = (
@@ -60,8 +68,8 @@ def find_players(df, outfield_scaled, gk_scaled, outfield_finder, gk_finder, ind
 
 
 def radars(df, player_id, compare_id, attributes):
-    player_data = df.iloc[player_id]
-    compare_data = df.iloc[compare_id]
+    player_data = df.loc[player_id]
+    compare_data = df.loc[compare_id]
 
     player_name = player_data['Name']
     compare_name = compare_data['Name']
@@ -93,7 +101,7 @@ def radars(df, player_id, compare_id, attributes):
 
 @st.fragment
 def display(df, results, selected_index):
-    st.subheader(f'Players similar to {df.iloc[selected_index]["Name"]}')
+    st.subheader(f'Players similar to {df.loc[selected_index, "Name"]}')
     st.write('Click a row to see attribute comparison')
 
     event = st.dataframe(
@@ -105,7 +113,7 @@ def display(df, results, selected_index):
 
     if len(event.selection.rows) > 0:
         compare_id = results.index[event.selection.rows[0]]
-        chart_attrs = gk_attr if df.iloc[selected_index]['Position'] == 'GK' else outfield_attr
+        chart_attrs = gk_attr if df.loc[selected_index, 'Position'] == 'GK' else outfield_attr
 
         st.subheader('Attribute Comparison')
         fig = radars(df, selected_index, compare_id, chart_attrs)
@@ -116,7 +124,7 @@ def display(df, results, selected_index):
             'Club', 'Division', 'Value', 'Wage', 'Expires', 'Min Fee Rls'
         ] + attr_cols
         st.dataframe(
-            data=df.iloc[[selected_index, compare_id]][show_cols].style.format({'Value': '£{:,}', 'Wage': '£{:,}'}),
+            data=df.loc[[selected_index, compare_id], show_cols].style.format({'Value': '£{:,}', 'Wage': '£{:,}'}),
             hide_index=True
         )
     else:
@@ -124,7 +132,7 @@ def display(df, results, selected_index):
         st.write('Select a player from the table to see the attribute spread')
 
 
-df, outfield_scaled, gk_scaled = load_data('fm2020_players_june_2019.csv')
+df, outfield_scaled, gk_scaled, outfield_indices, gk_indices = load_data('fm2020_players_june_2019.csv')
 outfield_finder, gk_finder = train_models(outfield_scaled, gk_scaled)
 
 st.title('FM2020 Player Similarity Finder')
@@ -156,7 +164,7 @@ if search:
     if selected_index is not None:
         with st.spinner('Calculating...'):
             results = find_players(
-                df, outfield_scaled, gk_scaled, outfield_finder, gk_finder,
+                df, outfield_scaled, gk_scaled, outfield_indices, gk_indices, outfield_finder, gk_finder,
                 selected_index, age, value, wage
             )
             if not results.empty:
