@@ -147,7 +147,13 @@ st.title('FM2020 Player Similarity Finder')
 st.write('Find similar players based on their attribute spread')
 
 st.sidebar.header('Search Settings')
-player_map = dict(zip(df['Search'], df.index))
+
+search_query = st.sidebar.text_input('Search for a player or club', on_change=clear_active_search).strip()
+player_map = {}
+
+if search_query:
+    matches = df[df['Name'].str.contains(search_query, case=False, regex=False, na=False) | df['Club'].str.contains(search_query, case=False, regex=False, na=False)].head(100)
+    player_map = dict(zip(matches['Search'], matches.index))
 
 selected_player_name = st.sidebar.selectbox('Select a Player', options=list(player_map.keys()), index=None, on_change=clear_active_search)
 selected_index = player_map[selected_player_name] if selected_player_name else None
