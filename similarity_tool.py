@@ -117,7 +117,7 @@ def display(df, results, selected_index):
 
         st.subheader('Attribute Comparison')
         fig = radars(df, selected_index, compare_id, chart_attrs)
-        st.plotly_chart(fig, use_container_width=True, height=600)
+        st.plotly_chart(fig, width='stretch', height=600)
 
         show_cols = [
             'Name', 'Age', 'Height', 'Weight', 'Personality', 'Position',
@@ -156,9 +156,17 @@ if search_query:
     player_map = dict(zip(matches['Search'], matches.index))
 
 selected_player_name = st.sidebar.selectbox('Select a Player', options=list(player_map.keys()), index=None, on_change=clear_active_search)
-selected_index = player_map[selected_player_name] if selected_player_name else None
+selected_index = player_map[selected_player_name] if selected_player_name is not None else None
 
 search = st.sidebar.button('Find Similar Players')
+
+if selected_index is not None:
+    summary_cols = ['Name', 'Age', 'Position', 'Club', 'Value', 'Wage', 'Expires', 'Min Fee Rls', 'Personality']
+    st.subheader('Selected Player')
+    st.dataframe(
+        data=df.loc[[selected_index], summary_cols].style.format({'Value': '£{:,}', 'Wage': '£{:,}'}),
+        hide_index=True,
+    )
 
 if search:
     if selected_index is not None:
