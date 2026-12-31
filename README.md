@@ -22,6 +22,14 @@ Players are compared across 47 in-game attributes using separate goalkeeper and 
 
 ---
 
+## Screenshots
+
+| Similarity Results & Filters | Radar & Attribute Comparison |
+| :---: | :---: |
+| ![Sidebar filters and similarity results table](assets/screenshots/similarity_results.png) | ![Plotly radar chart and side-by-side player attribute comparison](assets/screenshots/radar_comparison.png) |
+
+---
+
 ## Key Features
 
 - **Attribute-Profile Matching:** Uses KNN with cosine distance on scaled player attributes to find similar players including lower-cost options or players in different positions, while excluding the selected player.
