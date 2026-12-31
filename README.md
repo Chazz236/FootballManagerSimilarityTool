@@ -10,6 +10,8 @@
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.52-FF4B4B?style=flat&logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![Plotly](https://img.shields.io/badge/Plotly-6.5-3F4F75?style=flat&logo=plotly&logoColor=white)](https://plotly.com/python/)
 
+**[Live App](https://fm20similaritytool.streamlit.app/)**
+
 </div>
 
 ---
